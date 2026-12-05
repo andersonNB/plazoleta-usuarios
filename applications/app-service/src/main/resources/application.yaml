@@ -1,0 +1,10 @@
+##Spring Configuration
+server:
+  port: 8081
+spring:
+  application:
+    name: PlazoletaUsuarios
+  devtools:
+    add-properties: false
+  profiles:
+    include:
