@@ -11,4 +11,9 @@ import lombok.Setter;
 @AllArgsConstructor
 @Builder(toBuilder = true)
 public class Role {
+
+    private Long id;
+    private String nombre;
+    private String descripcion;
+
 }
