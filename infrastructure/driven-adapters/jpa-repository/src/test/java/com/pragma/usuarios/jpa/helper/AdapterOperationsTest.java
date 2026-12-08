@@ -1,98 +1,118 @@
 package com.pragma.usuarios.jpa.helper;
 
-import com.pragma.usuarios.jpa.JPARepository;
-import com.pragma.usuarios.jpa.JPARepositoryAdapter;
+import com.pragma.usuarios.jpa.UserDataRepository;
+import com.pragma.usuarios.jpa.UserRepositoryAdapter;
+import com.pragma.usuarios.jpa.entity.RoleData;
+import com.pragma.usuarios.jpa.entity.UserData;
+import com.pragma.usuarios.model.role.Role;
+import com.pragma.usuarios.model.user.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.reactivecommons.utils.ObjectMapper;
+import org.reactivecommons.utils.ObjectMapperImp;
 import org.springframework.data.domain.Example;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+// Prueba las operaciones heredadas de AdapterOperations (save, findById, findAll...) usando UserRepositoryAdapter.
+// El test generado por el scaffold usaba Object/"value"; al tipar el adaptador con User/UserData hay que reescribirlo.
 class AdapterOperationsTest {
 
+    // Mock: no queremos MySQL real en un test unitario; simulamos lo que respondería Spring Data.
     @Mock
-    private JPARepository repository;
+    private UserDataRepository repository;
 
-    @Mock
-    private ObjectMapper objectMapper;
+    // Mapper REAL (no mock): justamente queremos comprobar que la conversión UserData <-> User funciona.
+    private final ObjectMapper objectMapper = new ObjectMapperImp();
 
-    private JPARepositoryAdapter adapter;
+    private UserRepositoryAdapter adapter;
 
     @BeforeEach
     void setUp() {
+        // Crea los @Mock de esta clase antes de cada test (equivale a @ExtendWith(MockitoExtension.class)).
         MockitoAnnotations.openMocks(this);
+        // Construimos el adaptador a mano, igual que lo haría Spring inyectando sus dos dependencias.
+        adapter = new UserRepositoryAdapter(repository, objectMapper);
+    }
 
-        when(objectMapper.map("value", Object.class)).thenReturn("value");
-
-        adapter = new JPARepositoryAdapter(repository, objectMapper);
+    // Helper: una fila tal como vendría de la tabla usuarios, con su rol (tabla roles) ya cargado.
+    private UserData buildUserData() {
+        RoleData rol = new RoleData(2L, "PROPIETARIO", "Dueño de restaurante");
+        return new UserData(1L, "Ana", "Pérez", "123", "+573001112233",
+                LocalDate.of(2000, 1, 1), "ana@mail.com", "hash", rol);
     }
 
     @Test
-    void testSave() {
+    void shouldConvertUserToDataSaveItAndConvertBackToDomain() {
+        // Captor: atrapa el UserData que el adaptador le pasa al repositorio, para revisar la conversión de ida.
+        ArgumentCaptor<UserData> captor = ArgumentCaptor.forClass(UserData.class);
+        // Simula que MySQL guardó la fila y le asignó id 1.
+        when(repository.save(any(UserData.class))).thenReturn(buildUserData());
 
-        Object objectValue = "value";
+        // Usuario de dominio SIN id (aún no existe en BD), con su rol, como lo deja el caso de uso.
+        User user = User.builder().nombre("Ana").correo("ana@mail.com").clave("hash")
+                .rol(Role.builder().id(2L).nombre("PROPIETARIO").build()).build();
+        User result = adapter.save(user);
 
-        when(repository.save(objectValue)).thenReturn(objectValue);
-
-        Object result = adapter.save(objectValue);
-
-        assertEquals(result, objectValue);
+        // Ida (User -> UserData): el correo y el rol llegaron a la entidad JPA.
+        verify(repository).save(captor.capture());
+        assertEquals("ana@mail.com", captor.getValue().getCorreo());
+        assertEquals(2L, captor.getValue().getRol().getId());
+        // Vuelta (UserData -> User): el dominio recibe el id generado y el rol anidado convertido a Role.
+        assertEquals(1L, result.getId());
+        assertEquals("PROPIETARIO", result.getRol().getNombre());
+        assertEquals(LocalDate.of(2000, 1, 1), result.getFechaNacimiento());
     }
 
     @Test
-    void testSaveAllEntities() {
+    void shouldFindByIdAndMapToDomain() {
+        // Simula que la fila con id 1 existe.
+        when(repository.findById(1L)).thenReturn(Optional.of(buildUserData()));
 
-        List<Object> objectValues = List.of("value", "value");
-
-        when(repository.saveAll(objectValues)).thenReturn(objectValues);
-
-        Object result = adapter.saveAllEntities(objectValues);
-
-        assertEquals(result, objectValues);
+        // Comprobamos un campo con @Column(name=...) para asegurar que el nombre Java se conserva al mapear.
+        assertEquals("123", adapter.findById(1L).getDocumento());
     }
 
     @Test
-    void testFindById() {
+    void shouldReturnNullWhenIdDoesNotExist() {
+        // Simula que no hay fila con ese id.
+        when(repository.findById(99L)).thenReturn(Optional.empty());
 
-        Object objectValue = "value";
-
-        when(repository.findById("id")).thenReturn(Optional.of(objectValue));
-
-        Object result = adapter.findById("id");
-
-        assertEquals(result, objectValue);
+        // AdapterOperations.toEntity devuelve null si no hay dato (no lanza excepción).
+        assertNull(adapter.findById(99L));
     }
 
     @Test
-    void testFindAll() {
+    void shouldFindAllAndMapEachRow() {
+        // Dos filas en la tabla.
+        when(repository.findAll()).thenReturn(List.of(buildUserData(), buildUserData()));
 
-        List<Object> objectValues = List.of("value", "value");
+        List<User> result = adapter.findAll();
 
-        when(repository.findAll()).thenReturn(objectValues);
-
-        Object result = adapter.findAll();
-
-        assertEquals(result, objectValues);
+        // Cada UserData se convirtió a User.
+        assertEquals(2, result.size());
+        assertEquals("Ana", result.get(0).getNombre());
     }
 
     @Test
-    void testFindByExample() {
+    @SuppressWarnings("unchecked")
+    void shouldFindByExample() {
+        // findByExample convierte el User de ejemplo a UserData y lo envuelve en Example; aceptamos cualquiera.
+        when(repository.findAll(any(Example.class))).thenReturn(List.of(buildUserData()));
 
-        Object objectValue = "value";
-        List<Object> objectValues = List.of(objectValue, objectValue);
+        List<User> result = adapter.findByExample(User.builder().correo("ana@mail.com").build());
 
-        when(repository.findAll(any(Example.class))).thenReturn(objectValues);
-
-        Object result = adapter.findByExample(objectValue);
-
-        assertEquals(result, objectValues);
+        assertEquals(1, result.size());
     }
 }
