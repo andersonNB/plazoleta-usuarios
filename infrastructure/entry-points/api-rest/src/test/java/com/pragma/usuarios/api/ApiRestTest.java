@@ -1,5 +1,7 @@
 package com.pragma.usuarios.api;
 
+import com.pragma.usuarios.model.exception.BusinessException;
+import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
 import com.pragma.usuarios.model.role.Role;
 import com.pragma.usuarios.model.user.User;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
@@ -126,6 +128,33 @@ class ApiRestTest {
                 .jsonPath("$.rol").doesNotExist();                       // rol null → el controller no lo inventó
     }
 
-    // Los casos "menor de edad → 400" y "correo repetido → 409" se agregan en el paso 3.9,
-    // cuando exista el @RestControllerAdvice. Hoy esas excepciones saldrían como 500.
+    @Test
+    void shouldReturn400WithMessageWhenUseCaseRejectsUnderage() {
+        // El JSON es válido en FORMA, pero el caso de uso rompe una regla de NEGOCIO (R5) y lanza BusinessException.
+        when(createOwnerUseCase.execute(any(User.class)))
+                .thenThrow(new BusinessException("El usuario debe ser mayor de edad"));
+
+        client.post().uri(URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body("123", "+573005698325", "ana@mail.com"))
+                .exchange()
+                .expectStatus().isBadRequest()                                        // el advisor la convirtió en 400 (no 500)
+                .expectBody()
+                .jsonPath("$.message").isEqualTo("El usuario debe ser mayor de edad"); // y el cliente ve el motivo
+    }
+
+    @Test
+    void shouldReturn409WhenEmailAlreadyExists() {
+        // Correo repetido (R8): la subclase UserAlreadyExistsException debe dar 409 Conflict, no el 400 genérico.
+        when(createOwnerUseCase.execute(any(User.class)))
+                .thenThrow(new UserAlreadyExistsException("El correo ya está registrado"));
+
+        client.post().uri(URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body("123", "+573005698325", "ana@mail.com"))
+                .exchange()
+                .expectStatus().isEqualTo(409)                                        // Spring elige el handler MÁS específico
+                .expectBody()
+                .jsonPath("$.message").isEqualTo("El correo ya está registrado");
+    }
 }
