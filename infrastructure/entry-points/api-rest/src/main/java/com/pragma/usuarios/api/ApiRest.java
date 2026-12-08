@@ -1,0 +1,41 @@
+package com.pragma.usuarios.api;
+
+import com.pragma.usuarios.api.dto.CreateOwnerRequest;
+import com.pragma.usuarios.api.dto.UserResponse;
+import com.pragma.usuarios.model.user.User;
+import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping(value = "/api", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiredArgsConstructor
+public class ApiRest {
+
+    private final CreateOwnerUseCase createOwnerUseCase;
+
+    @PostMapping(path = "/usuarios/propietario")
+    public ResponseEntity<UserResponse> createOwner(@Valid @RequestBody CreateOwnerRequest request) {
+
+
+        User user = User.builder()
+                .nombre(request.nombre())
+                .apellido(request.apellido())
+                .documento(request.documento())
+                .celular(request.celular())
+                .fechaNacimiento(request.fechaNacimiento())
+                .correo(request.correo())
+                .clave(request.clave())
+                .build();
+
+        User saved = createOwnerUseCase.execute(user);
+
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(saved));
+    }
+
+}
