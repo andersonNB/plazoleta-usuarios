@@ -1,0 +1,13 @@
+dependencies {
+
+
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.reactivecommons.utils:object-mapper-api:0.1.0'
+    implementation project(':model')
+
+    runtimeOnly 'com.mysql:mysql-connector-j'
+    testImplementation 'org.reactivecommons.utils:object-mapper:0.1.0'
+    // H2 solo para los tests: JpaConfigTest (generado por el scaffold) crea un DataSource en memoria
+    // y así los tests no dependen de que MySQL esté corriendo. La app real sigue usando MySQL.
+    testRuntimeOnly 'com.h2database:h2'
+}
