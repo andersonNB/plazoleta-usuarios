@@ -9,7 +9,7 @@ spring:
     include: null
   datasource:
     url: "jdbc:mysql://localhost:3306/usuarios"
-    username: "adso"
+    username: "root"
     password: "${DB_PASSWORD}"
     driverClassName: "com.mysql.cj.jdbc.Driver"
   jpa:
