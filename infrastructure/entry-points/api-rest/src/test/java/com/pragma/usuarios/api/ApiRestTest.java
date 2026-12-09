@@ -2,9 +2,11 @@ package com.pragma.usuarios.api;
 
 import com.pragma.usuarios.model.exception.BusinessException;
 import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
+import com.pragma.usuarios.model.exception.UserNotFoundException;
 import com.pragma.usuarios.model.role.Role;
 import com.pragma.usuarios.model.user.User;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
+import com.pragma.usuarios.usecase.getuser.GetUserUseCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +27,8 @@ import static org.mockito.Mockito.when;
 class ApiRestTest {
 
     private static final String URL = "/api/usuarios/propietario";
+    // {id} se reemplaza con el valor que se pasa en uri(GET_URL, id).
+    private static final String GET_URL = "/api/usuarios/{id}";
 
     // Contexto web de Spring ya armado con ApiRest; el cliente de prueba se "conecta" a él sin abrir un puerto real.
     @Autowired
@@ -34,6 +38,10 @@ class ApiRestTest {
     // Sin esto, ApiRest no arranca porque nadie le da su CreateOwnerUseCase (no hay BD ni adaptadores aquí).
     @MockitoBean
     private CreateOwnerUseCase createOwnerUseCase;
+
+    // ApiRest ahora también necesita GetUserUseCase en su constructor: sin este mock el contexto no arranca.
+    @MockitoBean
+    private GetUserUseCase getUserUseCase;
 
     // Cliente HTTP de pruebas: como hacer fetch() contra la API, pero en memoria.
     private RestTestClient client;
@@ -156,5 +164,49 @@ class ApiRestTest {
                 .expectStatus().isEqualTo(409)                                        // Spring elige el handler MÁS específico
                 .expectBody()
                 .jsonPath("$.message").isEqualTo("El correo ya está registrado");
+    }
+
+    // ---------- GET /api/usuarios/{id} (HU-2: plazoleta consulta al usuario para validar que sea propietario) ----------
+
+    @Test
+    void shouldReturn200WithUserWhenIdExists() {
+        // El mock responde como si el usuario 1 estuviera en la BD (con su clave encriptada y su rol).
+        when(getUserUseCase.execute(1L)).thenReturn(User.builder()
+                .id(1L).nombre("Ana").correo("ana@mail.com").clave("$2a$hash")
+                .rol(Role.builder().nombre("PROPIETARIO").build()).build());
+
+        // GET no lleva body: el id viaja en la URL y @PathVariable lo lee.
+        client.get().uri(GET_URL, 1L)
+                .exchange()
+                .expectStatus().isOk()                                   // 200: lectura exitosa (no 302 FOUND)
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(1)
+                .jsonPath("$.rol").isEqualTo("PROPIETARIO")              // plazoleta usará este campo para validar el rol
+                .jsonPath("$.clave").doesNotExist();                     // la clave tampoco sale al consultar
+
+        // El id de la URL llegó convertido a Long al caso de uso.
+        verify(getUserUseCase).execute(1L);
+    }
+
+    @Test
+    void shouldReturn404WithMessageWhenUserDoesNotExist() {
+        // El caso de uso no encuentra el id y lanza la excepción de "no existe".
+        when(getUserUseCase.execute(999L)).thenThrow(new UserNotFoundException("Usuario no encontrado"));
+
+        client.get().uri(GET_URL, 999L)
+                .exchange()
+                .expectStatus().isNotFound()                             // 404: su handler gana al de BusinessException
+                .expectBody()
+                .jsonPath("$.message").isEqualTo("Usuario no encontrado");
+    }
+
+    @Test
+    void shouldReturn400AndNotCallUseCaseWhenIdIsNotANumber() {
+        // "abc" no se puede convertir a Long: Spring rechaza antes de entrar al controller.
+        client.get().uri("/api/usuarios/abc")
+                .exchange()
+                .expectStatus().isBadRequest();
+
+        verify(getUserUseCase, never()).execute(any());
     }
 }
