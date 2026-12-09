@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.QueryByExampleExecutor;
 
 import java.lang.reflect.ParameterizedType;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 import static java.util.stream.StreamSupport.stream;
@@ -56,8 +57,8 @@ public abstract class AdapterOperations<E, D, I, R extends CrudRepository<D, I> 
         return repository.saveAll(data);
     }
 
-    public E findById(I id) {
-        return toEntity(repository.findById(id).orElse(null));
+    public Optional<E> findById(I id) {
+        return repository.findById(id).map(this::toEntity);
     }
 
     public List<E> findByExample(E entity) {
