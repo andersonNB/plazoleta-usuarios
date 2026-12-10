@@ -9,7 +9,7 @@ import java.time.LocalDate;
 
 public record CreateOwnerRequest(
         @NotBlank(message = "El nombre es obligatorio") String nombre,
-        @NotBlank String apellido,
+        @NotBlank(message = "El apellido es obligatorio") String apellido,
         @NotBlank @Pattern(regexp = "^\\d+$", message = "El documento debe ser numérico") String documento,
         @NotBlank @Pattern(regexp = "^\\+?\\d{1,12}$") String celular,
         @NotNull LocalDate fechaNacimiento,
