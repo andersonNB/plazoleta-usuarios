@@ -13,4 +13,9 @@ public class BcryptPasswordEncoderAdapter implements PasswordEncoder {
     public String encode(String text) {
         return passwordEncoder.encode(text);
     }
+
+    @Override
+    public boolean matches(String rawText, String encodedText) {
+        return passwordEncoder.matches(rawText, encodedText);
+    }
 }

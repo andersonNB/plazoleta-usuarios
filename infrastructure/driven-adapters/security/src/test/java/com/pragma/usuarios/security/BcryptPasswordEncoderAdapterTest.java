@@ -3,6 +3,7 @@ package com.pragma.usuarios.security;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,5 +40,14 @@ class BcryptPasswordEncoderAdapterTest {
     void shouldProduceDifferentHashesForTheSamePassword() {
         // bcrypt agrega una "sal" aleatoria: dos usuarios con la misma clave tienen hashes distintos en BD.
         assertNotEquals(adapter.encode(RAW_PASSWORD), adapter.encode(RAW_PASSWORD));
+    }
+
+    @Test
+    void shouldMatchOnlyTheCorrectPassword() {
+        // HU-5: matches() del adaptador es lo que usa LoginUseCase.
+        String hash = adapter.encode(RAW_PASSWORD);
+
+        assertTrue(adapter.matches(RAW_PASSWORD, hash));
+        assertFalse(adapter.matches("OtraClave", hash));
     }
 }
