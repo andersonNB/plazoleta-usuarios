@@ -7,6 +7,8 @@ import com.pragma.usuarios.model.user.gateways.UserRepository;
 import org.reactivecommons.utils.ObjectMapper;
 import org.springframework.stereotype.Repository;
 
+import java.util.Optional;
+
 @Repository
 public class UserRepositoryAdapter extends AdapterOperations<User, UserData, Long, UserDataRepository> implements UserRepository
 // implements ModelRepository from domain
@@ -19,6 +21,11 @@ public class UserRepositoryAdapter extends AdapterOperations<User, UserData, Lon
     @Override
     public boolean existsByCorreo(String correo) {
         return repository.existsByCorreo(correo);
+    }
+
+    @Override
+    public Optional<User> findByCorreo(String correo) {
+        return repository.findByCorreo(correo).map(this::toEntity);
     }
 
 }
