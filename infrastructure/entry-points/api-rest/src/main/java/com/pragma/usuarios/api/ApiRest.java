@@ -1,10 +1,13 @@
 package com.pragma.usuarios.api;
 
 import com.pragma.usuarios.api.dto.CreateOwnerRequest;
+import com.pragma.usuarios.api.dto.LoginRequest;
+import com.pragma.usuarios.api.dto.LoginResponse;
 import com.pragma.usuarios.api.dto.UserResponse;
 import com.pragma.usuarios.model.user.User;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
 import com.pragma.usuarios.usecase.getuser.GetUserUseCase;
+import com.pragma.usuarios.usecase.login.LoginUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -19,6 +22,16 @@ public class ApiRest {
 
     private final CreateOwnerUseCase createOwnerUseCase;
     private final GetUserUseCase getUserUseCase;
+    private final LoginUseCase loginUseCase;
+
+
+    @PostMapping(path = "/auth/login")
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        String token = loginUseCase.execute(request.correo(), request.clave());
+
+        return ResponseEntity.ok(new LoginResponse(token));
+    }
+
 
     @PostMapping(path = "/usuarios/propietario")
     public ResponseEntity<UserResponse> createOwner(@Valid @RequestBody CreateOwnerRequest request) {

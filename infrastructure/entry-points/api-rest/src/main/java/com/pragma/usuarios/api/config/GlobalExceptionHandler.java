@@ -1,6 +1,7 @@
 package com.pragma.usuarios.api.config;
 
 import com.pragma.usuarios.model.exception.BusinessException;
+import com.pragma.usuarios.model.exception.InvalidCredentialsException;
 import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
 import com.pragma.usuarios.model.exception.UserNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -32,5 +33,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UserNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleIdNotFound(UserNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", ex.getMessage()));
+    }
+
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidCredentials(InvalidCredentialsException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", ex.getMessage()));
     }
 }

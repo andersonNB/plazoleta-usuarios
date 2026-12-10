@@ -1,30 +1,47 @@
 package com.pragma.usuarios.api;
 
 import com.pragma.usuarios.model.exception.BusinessException;
+import com.pragma.usuarios.model.exception.InvalidCredentialsException;
 import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
 import com.pragma.usuarios.model.exception.UserNotFoundException;
 import com.pragma.usuarios.model.role.Role;
 import com.pragma.usuarios.model.user.User;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
 import com.pragma.usuarios.usecase.getuser.GetUserUseCase;
+import com.pragma.usuarios.usecase.login.LoginUseCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+
 import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // Test del entry point: levanta SOLO la capa web (TestConfig) y simula el caso de uso.
 // Aquí no probamos reglas de negocio (eso es CreateOwnerUseCaseTest), sino HTTP: ruta, validaciones, status y JSON.
-@SpringBootTest(classes = TestConfig.class)
+// HU-5: jwt.secret de prueba; los tokens se firman aquí con el mismo secreto que usa SecurityConfig.
+@SpringBootTest(classes = TestConfig.class, properties = "jwt.secret=" + ApiRestTest.SECRET)
 class ApiRestTest {
+
+    static final String SECRET = "clave-secreta-de-pruebas-con-32-caracteres-o-mas";
 
     private static final String URL = "/api/usuarios/propietario";
     // {id} se reemplaza con el valor que se pasa en uri(GET_URL, id).
@@ -43,12 +60,36 @@ class ApiRestTest {
     @MockitoBean
     private GetUserUseCase getUserUseCase;
 
+    // HU-5: ApiRest ahora también recibe LoginUseCase.
+    @MockitoBean
+    private LoginUseCase loginUseCase;
+
     // Cliente HTTP de pruebas: como hacer fetch() contra la API, pero en memoria.
     private RestTestClient client;
 
     @BeforeEach
     void setup() {
-        client = RestTestClient.bindToApplicationContext(context).build();
+        // apply(springSecurity()): mete la cadena de filtros de seguridad en el MockMvc (sin esto, no hay 401/403).
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        // Por defecto, todas las peticiones van como ADMINISTRADOR: los tests de HU-1/HU-2 siguen igual.
+        client = RestTestClient.bindTo(mvc).defaultHeader("Authorization", "Bearer " + token("ADMINISTRADOR")).build();
+    }
+
+    private MockMvc mvc;
+
+    // Firma un JWT como lo haría Usuarios en el login: sub = id, claim "rol".
+    static String token(String rol) {
+        NimbusJwtEncoder encoder = NimbusJwtEncoder.withSecretKey(
+                new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256")).build();
+        JwtClaimsSet claims = JwtClaimsSet.builder().subject("1").claim("rol", rol)
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(3600)).build();
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
+    }
+
+    // Cliente "limpio", sin token por defecto: para probar 401 y el login.
+    private RestTestClient anonymous() {
+        return RestTestClient.bindTo(mvc).build();
     }
 
     // Helper: JSON válido de un adulto; cada test cambia solo el campo que le interesa.
@@ -208,5 +249,85 @@ class ApiRestTest {
                 .expectStatus().isBadRequest();
 
         verify(getUserUseCase, never()).execute(any());
+    }
+
+    // ---------- HU-5: login y seguridad ----------
+
+    @Test
+    void shouldReturn200WithTokenWhenLoginIsValidWithoutToken() {
+        when(loginUseCase.execute("admin@mail.com", "1234")).thenReturn("jwt-generado");
+
+        // El login es público (permitAll): no lleva Authorization.
+        anonymous().post().uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"correo\":\"admin@mail.com\",\"clave\":\"1234\"}")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.token").isEqualTo("jwt-generado");
+    }
+
+    @Test
+    void shouldReturn401WhenCredentialsAreWrong() {
+        when(loginUseCase.execute("admin@mail.com", "mala"))
+                .thenThrow(new InvalidCredentialsException("Correo o clave incorrectos"));
+
+        anonymous().post().uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"correo\":\"admin@mail.com\",\"clave\":\"mala\"}")
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.message").isEqualTo("Correo o clave incorrectos");
+    }
+
+    @Test
+    void shouldReturn400WhenLoginFieldsAreMissing() {
+        anonymous().post().uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{}")
+                .exchange()
+                .expectStatus().isBadRequest();
+        verify(loginUseCase, never()).execute(any(), any());
+    }
+
+    @Test
+    void shouldReturn401WhenCreatingOwnerWithoutToken() {
+        anonymous().post().uri(URL)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body("123", "+573005698325", "ana@mail.com"))
+                .exchange()
+                .expectStatus().isUnauthorized();
+        verify(createOwnerUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturn403WhenOwnerTriesToCreateOwner() {
+        // R5: solo ADMINISTRADOR crea propietarios. Un PROPIETARIO autenticado recibe 403.
+        anonymous().post().uri(URL)
+                .header("Authorization", "Bearer " + token("PROPIETARIO"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body("123", "+573005698325", "ana@mail.com"))
+                .exchange()
+                .expectStatus().isForbidden();
+        verify(createOwnerUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturn401WhenTokenIsInvalid() {
+        anonymous().get().uri(GET_URL, 1L)
+                .header("Authorization", "Bearer token-inventado")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void shouldAllowAnyAuthenticatedRoleToGetUser() {
+        // Plazoleta consulta este endpoint con el token de quien llama (p. ej. un ADMINISTRADOR o PROPIETARIO).
+        when(getUserUseCase.execute(1L)).thenReturn(User.builder().id(1L)
+                .rol(Role.builder().nombre("PROPIETARIO").build()).build());
+
+        anonymous().get().uri(GET_URL, 1L)
+                .header("Authorization", "Bearer " + token("PROPIETARIO"))
+                .exchange()
+                .expectStatus().isOk();
     }
 }
