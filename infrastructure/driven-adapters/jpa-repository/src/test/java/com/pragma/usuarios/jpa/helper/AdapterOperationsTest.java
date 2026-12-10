@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -80,17 +80,24 @@ class AdapterOperationsTest {
         // Simula que la fila con id 1 existe.
         when(repository.findById(1L)).thenReturn(Optional.of(buildUserData()));
 
+        Optional<User> result = adapter.findById(1L);
+
+        // findById ahora devuelve Optional: primero comprobamos que la "caja" trae algo.
+        assertTrue(result.isPresent());
         // Comprobamos un campo con @Column(name=...) para asegurar que el nombre Java se conserva al mapear.
-        assertEquals("123", adapter.findById(1L).getDocumento());
+        assertEquals("123", result.get().getDocumento());
+        // El rol anidado también se convierte (RoleData -> Role) dentro del map.
+        assertEquals("PROPIETARIO", result.get().getRol().getNombre());
     }
 
     @Test
-    void shouldReturnNullWhenIdDoesNotExist() {
+    void shouldReturnEmptyWhenIdDoesNotExist() {
         // Simula que no hay fila con ese id.
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
-        // AdapterOperations.toEntity devuelve null si no hay dato (no lanza excepción).
-        assertNull(adapter.findById(99L));
+        // Con .map, si no hay fila la caja sigue vacía: Optional.empty(), nunca null.
+        // Esto es lo que permite al caso de uso hacer orElseThrow (y lanzar UserNotFoundException).
+        assertTrue(adapter.findById(99L).isEmpty());
     }
 
     @Test

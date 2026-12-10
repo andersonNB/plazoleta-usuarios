@@ -20,4 +20,5 @@ public class UserRepositoryAdapter extends AdapterOperations<User, UserData, Lon
     public boolean existsByCorreo(String correo) {
         return repository.existsByCorreo(correo);
     }
+
 }
