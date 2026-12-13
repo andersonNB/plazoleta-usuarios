@@ -12,4 +12,6 @@ public interface UserDataRepository extends CrudRepository<UserData, Long>, Quer
 
     Optional<UserData> findByCorreo(String correo);
 
+    boolean existsByDocumento(String documento);
+
 }

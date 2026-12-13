@@ -1,5 +1,6 @@
 package com.pragma.usuarios.api.dto;
 
+import com.pragma.usuarios.api.constants.ValidationConstants;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -8,12 +9,12 @@ import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 
 public record CreateOwnerRequest(
-        @NotBlank(message = "El nombre es obligatorio") String nombre,
-        @NotBlank(message = "El apellido es obligatorio") String apellido,
-        @NotBlank @Pattern(regexp = "^\\d+$", message = "El documento debe ser numérico") String documento,
-        @NotBlank @Pattern(regexp = "^\\+?\\d{1,12}$") String celular,
+        @NotBlank(message = ValidationConstants.NAME_REQUIRED) String nombre,
+        @NotBlank(message = ValidationConstants.LAST_NAME_REQUIRED) String apellido,
+        @NotBlank @Pattern(regexp = ValidationConstants.ONLY_NUMBERS, message = ValidationConstants.DOCUMENT_NUMERIC) String documento,
+        @NotBlank @Pattern(regexp = ValidationConstants.PHONE) String celular,
         @NotNull LocalDate fechaNacimiento,
-        @NotBlank(message = "El correo es obligatorio") @Email String correo,
+        @NotBlank(message = ValidationConstants.EMAIL_REQUIRED) @Email String correo,
         @NotBlank String clave
 ) {
 }

@@ -164,4 +164,17 @@ class CreateOwnerUseCaseTest {
         // Sin rol, no se guarda nada.
         verify(userRepository, never()).save(any());
     }
+
+    @Test
+    void shouldThrowAndNotSaveWhenDocumentAlreadyExists() {
+        // HU-1 c3: el correo está libre, pero el documento ya es de otro usuario.
+        User user = buildUser(LocalDate.now().minusYears(30));
+        when(userRepository.existsByCorreo(EMAIL)).thenReturn(false);
+        when(userRepository.existsByDocumento("123456")).thenReturn(true);
+
+        UserAlreadyExistsException ex = assertThrows(UserAlreadyExistsException.class, () -> useCase.execute(user));
+
+        assertEquals("El documento ya está registrado", ex.getMessage());
+        verify(userRepository, never()).save(any());
+    }
 }

@@ -1,5 +1,7 @@
 package com.pragma.usuarios.usecase.createowner;
 
+import com.pragma.usuarios.model.constants.ErrorMessages;
+import com.pragma.usuarios.model.constants.RoleNames;
 import com.pragma.usuarios.model.exception.BusinessException;
 import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
 import com.pragma.usuarios.model.role.Role;
@@ -16,8 +18,6 @@ import java.time.Period;
 public class CreateOwnerUseCase {
 
     private static final int MIN_AGE = 18;
-    private static final String OWNER_ROLE = "PROPIETARIO";
-
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
@@ -28,15 +28,19 @@ public class CreateOwnerUseCase {
         LocalDate today = LocalDate.now();
 
         if (Period.between(user.getFechaNacimiento(), today).getYears() < MIN_AGE) {
-            throw new BusinessException("El usuario debe ser mayor de edad");
+            throw new BusinessException(ErrorMessages.USER_UNDERAGE);
         }
 
 
         if (userRepository.existsByCorreo(user.getCorreo())) {
-            throw new UserAlreadyExistsException("El correo ya está registrado");
+            throw new UserAlreadyExistsException(ErrorMessages.EMAIL_ALREADY_EXISTS);
         }
 
-        Role role = roleRepository.findByNombre(OWNER_ROLE).orElseThrow(() -> new BusinessException("El rol PROPIETARIO no está configurado"));
+        if (userRepository.existsByDocumento(user.getDocumento())) {
+            throw new UserAlreadyExistsException(ErrorMessages.DOCUMENT_ALREADY_EXISTS);
+        }
+
+        Role role = roleRepository.findByNombre(RoleNames.PROPIETARIO).orElseThrow(() -> new BusinessException(ErrorMessages.OWNER_ROLE_NOT_CONFIGURED));
         user.setRol(role);
         user.setClave(passwordEncoder.encode(user.getClave()));
 

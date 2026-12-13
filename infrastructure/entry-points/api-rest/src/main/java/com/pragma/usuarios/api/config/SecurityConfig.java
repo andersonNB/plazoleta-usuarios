@@ -1,5 +1,6 @@
 package com.pragma.usuarios.api.config;
 
+import com.pragma.usuarios.model.constants.RoleNames;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -27,7 +28,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/v3/**", "/swagger-ui/**", "/actuator/health/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/usuarios/propietario").hasRole("ADMINISTRADOR")
+                        .requestMatchers(HttpMethod.POST, "/api/usuarios/propietario").hasRole(RoleNames.ADMINISTRADOR)
+                        .requestMatchers(HttpMethod.POST, "/api/usuarios/empleado").hasRole(RoleNames.PROPIETARIO)
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));

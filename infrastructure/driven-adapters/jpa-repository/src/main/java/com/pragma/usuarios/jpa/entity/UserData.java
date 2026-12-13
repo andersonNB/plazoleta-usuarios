@@ -22,7 +22,7 @@ public class UserData {
     private Long id;
     private String nombre;
     private String apellido;
-    @Column(name = "numero_documento")
+    @Column(name = "numero_documento", unique = true)
     private String documento;
     private String celular;
     @Column(name = "fecha_nacimiento")

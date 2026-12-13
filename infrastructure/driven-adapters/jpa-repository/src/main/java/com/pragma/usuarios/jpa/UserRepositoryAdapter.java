@@ -28,4 +28,9 @@ public class UserRepositoryAdapter extends AdapterOperations<User, UserData, Lon
         return repository.findByCorreo(correo).map(this::toEntity);
     }
 
+    @Override
+    public boolean existsByDocumento(String documento) {
+        return repository.existsByDocumento(documento);
+    }
+
 }

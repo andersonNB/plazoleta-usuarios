@@ -1,5 +1,6 @@
 package com.pragma.usuarios.usecase.getuser;
 
+import com.pragma.usuarios.model.constants.ErrorMessages;
 import com.pragma.usuarios.model.exception.UserNotFoundException;
 import com.pragma.usuarios.model.user.User;
 import com.pragma.usuarios.model.user.gateways.UserRepository;
@@ -14,7 +15,7 @@ public class GetUserUseCase {
 
 
     public User execute(Long id) {
-        User user = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException("Usuario no encontrado"));
+        User user = userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(ErrorMessages.USER_NOT_FOUND));
         return user;
     }
 
