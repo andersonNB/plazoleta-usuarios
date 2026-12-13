@@ -1,5 +1,6 @@
 package com.pragma.usuarios.consumer;
 
+import com.pragma.usuarios.model.constants.ErrorMessages;
 import com.pragma.usuarios.model.exception.ServiceUnavailableException;
 import com.pragma.usuarios.model.restaurant.gateways.RestaurantGateway;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -14,8 +15,6 @@ public class RestaurantRestConsumer implements RestaurantGateway {
 
     private static final String RESTAURANT_PATH = "/api/restaurantes/{id}";
     private static final String EMPLOYEES_PATH = "/api/restaurantes/{id}/empleados";
-    private static final String UNAVAILABLE = "El servicio de plazoleta no está disponible";
-
     private final RestClient restClient;
 
     @Override
@@ -43,10 +42,10 @@ public class RestaurantRestConsumer implements RestaurantGateway {
     }
 
     private boolean isOwnerFallback(Long idRestaurante, Long idPropietario, Throwable error) {
-        throw new ServiceUnavailableException(UNAVAILABLE);
+        throw new ServiceUnavailableException(ErrorMessages.FOOD_COURT_SERVICE_UNAVAILABLE);
     }
 
     private void registerEmployeeFallback(Long idRestaurante, Long idEmpleado, Throwable error) {
-        throw new ServiceUnavailableException(UNAVAILABLE);
+        throw new ServiceUnavailableException(ErrorMessages.FOOD_COURT_SERVICE_UNAVAILABLE);
     }
 }

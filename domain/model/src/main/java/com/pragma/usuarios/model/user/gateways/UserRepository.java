@@ -15,4 +15,6 @@ public interface UserRepository {
 
 
     Optional<User> findByCorreo(String correo);
+
+    boolean existsByDocumento(String documento);
 }

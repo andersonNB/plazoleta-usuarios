@@ -1,5 +1,7 @@
 package com.pragma.usuarios.usecase.createemployee;
 
+import com.pragma.usuarios.model.constants.ErrorMessages;
+import com.pragma.usuarios.model.constants.RoleNames;
 import com.pragma.usuarios.model.exception.BusinessException;
 import com.pragma.usuarios.model.exception.ForbiddenException;
 import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
@@ -15,8 +17,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CreateEmployeeUseCase {
 
-    private static final String EMPLOYEE_ROLE = "EMPLEADO";
-
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
@@ -26,17 +26,17 @@ public class CreateEmployeeUseCase {
     public User execute(User user, Long idRestaurante, Long idPropietario) {
 
         if (!restaurantGateway.isOwner(idRestaurante, idPropietario)) {
-            throw new ForbiddenException("No eres el propietario de este restaurante");
+            throw new ForbiddenException(ErrorMessages.NOT_RESTAURANT_OWNER);
         }
 
 
         if (userRepository.existsByCorreo(user.getCorreo())) {
-            throw new UserAlreadyExistsException("El correo ya está registrado");
+            throw new UserAlreadyExistsException(ErrorMessages.EMAIL_ALREADY_EXISTS);
         }
 
 
-        Role role = roleRepository.findByNombre(EMPLOYEE_ROLE)
-                .orElseThrow(() -> new BusinessException("El rol EMPLEADO no está configurado"));
+        Role role = roleRepository.findByNombre(RoleNames.EMPLEADO)
+                .orElseThrow(() -> new BusinessException(ErrorMessages.EMPLOYEE_ROLE_NOT_CONFIGURED));
 
 
         user.setRol(role);
