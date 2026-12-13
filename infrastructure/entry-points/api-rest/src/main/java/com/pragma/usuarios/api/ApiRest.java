@@ -1,10 +1,8 @@
 package com.pragma.usuarios.api;
 
-import com.pragma.usuarios.api.dto.CreateOwnerRequest;
-import com.pragma.usuarios.api.dto.LoginRequest;
-import com.pragma.usuarios.api.dto.LoginResponse;
-import com.pragma.usuarios.api.dto.UserResponse;
+import com.pragma.usuarios.api.dto.*;
 import com.pragma.usuarios.model.user.User;
+import com.pragma.usuarios.usecase.createemployee.CreateEmployeeUseCase;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
 import com.pragma.usuarios.usecase.getuser.GetUserUseCase;
 import com.pragma.usuarios.usecase.login.LoginUseCase;
@@ -13,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -23,6 +23,7 @@ public class ApiRest {
     private final CreateOwnerUseCase createOwnerUseCase;
     private final GetUserUseCase getUserUseCase;
     private final LoginUseCase loginUseCase;
+    private final CreateEmployeeUseCase createEmployeeUseCase;
 
 
     @PostMapping(path = "/auth/login")
@@ -60,6 +61,24 @@ public class ApiRest {
         User findUser = getUserUseCase.execute(id);
 
         return ResponseEntity.ok(UserResponse.from(findUser));
+    }
+
+    @PostMapping(path = "/usuarios/empleado")
+    public ResponseEntity<UserResponse> createEmployee(@Valid @RequestBody CreateEmployeeRequest request, @AuthenticationPrincipal Jwt jwt) {
+
+        User user = User.builder()
+                .nombre(request.nombre())
+                .apellido(request.apellido())
+                .documento(request.documento())
+                .celular(request.celular())
+                .correo(request.correo())
+                .clave(request.clave())
+                .build();
+
+        User saved = createEmployeeUseCase.execute(user, request.idRestaurante(), Long.valueOf(jwt.getSubject()));
+
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(saved));
     }
 
 }

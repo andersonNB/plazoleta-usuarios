@@ -24,6 +24,7 @@ public class RestConsumerConfig {
         return builder
                 .baseUrl(url)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .requestInterceptor(forwardAuthorization())
                 .build();
     }
 

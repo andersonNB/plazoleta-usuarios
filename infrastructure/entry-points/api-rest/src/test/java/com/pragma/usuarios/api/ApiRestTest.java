@@ -6,6 +6,9 @@ import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
 import com.pragma.usuarios.model.exception.UserNotFoundException;
 import com.pragma.usuarios.model.role.Role;
 import com.pragma.usuarios.model.user.User;
+import com.pragma.usuarios.model.exception.ForbiddenException;
+import com.pragma.usuarios.model.exception.ServiceUnavailableException;
+import com.pragma.usuarios.usecase.createemployee.CreateEmployeeUseCase;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
 import com.pragma.usuarios.usecase.getuser.GetUserUseCase;
 import com.pragma.usuarios.usecase.login.LoginUseCase;
@@ -30,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -63,6 +67,10 @@ class ApiRestTest {
     // HU-5: ApiRest ahora también recibe LoginUseCase.
     @MockitoBean
     private LoginUseCase loginUseCase;
+
+    // HU-6: ApiRest ahora también recibe CreateEmployeeUseCase.
+    @MockitoBean
+    private CreateEmployeeUseCase createEmployeeUseCase;
 
     // Cliente HTTP de pruebas: como hacer fetch() contra la API, pero en memoria.
     private RestTestClient client;
@@ -329,5 +337,66 @@ class ApiRestTest {
                 .header("Authorization", "Bearer " + token("PROPIETARIO"))
                 .exchange()
                 .expectStatus().isOk();
+    }
+
+    // ---------- HU-6: POST /api/usuarios/empleado ----------
+
+    private static final String EMPLOYEE_URL = "/api/usuarios/empleado";
+    private static final String EMPLOYEE_JSON = """
+            {"nombre":"Luis","apellido":"Rojas","documento":"123","celular":"+573001112233",
+             "correo":"luis@mail.com","clave":"1234","idRestaurante":5}
+            """;
+
+    private RestTestClient.ResponseSpec postEmployee(String rol, String json) {
+        return RestTestClient.bindTo(mvc).defaultHeader("Authorization", "Bearer " + token(rol)).build()
+                .post().uri(EMPLOYEE_URL).contentType(MediaType.APPLICATION_JSON).body(json).exchange();
+    }
+
+    @Test
+    void shouldReturn201WhenOwnerCreatesEmployee() {
+        when(createEmployeeUseCase.execute(any(User.class), eq(5L), eq(1L))).thenReturn(User.builder()
+                .id(20L).nombre("Luis").correo("luis@mail.com").clave("$2a$hash")
+                .rol(Role.builder().nombre("EMPLEADO").build()).build());
+
+        postEmployee("PROPIETARIO", EMPLOYEE_JSON)
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(20)
+                .jsonPath("$.rol").isEqualTo("EMPLEADO")
+                .jsonPath("$.clave").doesNotExist();
+
+        // No pide fecha de nacimiento (R1, R6) y el propietario sale del token (sub = 1).
+        verify(createEmployeeUseCase).execute(any(User.class), eq(5L), eq(1L));
+    }
+
+    @Test
+    void shouldReturn403WhenAdminTriesToCreateEmployee() {
+        postEmployee("ADMINISTRADOR", EMPLOYEE_JSON).expectStatus().isForbidden();
+        verify(createEmployeeUseCase, never()).execute(any(), any(), any());
+    }
+
+    @Test
+    void shouldReturn400WhenRestaurantIsMissing() {
+        postEmployee("PROPIETARIO", EMPLOYEE_JSON.replace(",\"idRestaurante\":5", ""))
+                .expectStatus().isBadRequest();
+        verify(createEmployeeUseCase, never()).execute(any(), any(), any());
+    }
+
+    @Test
+    void shouldReturn403WhenRestaurantIsNotFromOwner() {
+        when(createEmployeeUseCase.execute(any(User.class), eq(5L), eq(1L)))
+                .thenThrow(new ForbiddenException("No eres el propietario de este restaurante"));
+
+        postEmployee("PROPIETARIO", EMPLOYEE_JSON)
+                .expectStatus().isForbidden()
+                .expectBody().jsonPath("$.message").isEqualTo("No eres el propietario de este restaurante");
+    }
+
+    @Test
+    void shouldReturn503WhenPlazoletaIsDown() {
+        when(createEmployeeUseCase.execute(any(User.class), eq(5L), eq(1L)))
+                .thenThrow(new ServiceUnavailableException("El servicio de plazoleta no está disponible"));
+
+        postEmployee("PROPIETARIO", EMPLOYEE_JSON).expectStatus().isEqualTo(503);
     }
 }
