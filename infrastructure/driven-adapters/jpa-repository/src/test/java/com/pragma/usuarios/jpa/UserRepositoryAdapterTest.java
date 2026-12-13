@@ -74,4 +74,16 @@ class UserRepositoryAdapterTest {
 
         assertTrue(adapter().findByCorreo("nadie@mail.com").isEmpty());
     }
+
+    // ---------- Documento único (HU-1 c3) ----------
+
+    @Test
+    void shouldDelegateDocumentExistenceToRepository() {
+        when(repository.existsByDocumento("123")).thenReturn(true);
+        when(repository.existsByDocumento("456")).thenReturn(false);
+
+        // Los dos valores: descarta un adaptador que devuelva siempre lo mismo.
+        assertTrue(adapter().existsByDocumento("123"));
+        assertFalse(adapter().existsByDocumento("456"));
+    }
 }

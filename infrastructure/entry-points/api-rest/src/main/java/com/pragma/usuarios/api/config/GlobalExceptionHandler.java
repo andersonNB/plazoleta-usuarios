@@ -2,7 +2,6 @@ package com.pragma.usuarios.api.config;
 
 import com.pragma.usuarios.api.constants.ValidationConstants;
 import com.pragma.usuarios.model.exception.*;
-import org.apache.coyote.Response;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;

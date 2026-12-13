@@ -30,7 +30,7 @@ public class UserRepositoryAdapter extends AdapterOperations<User, UserData, Lon
 
     @Override
     public boolean existsByDocumento(String documento) {
-        return false;
+        return repository.existsByDocumento(documento);
     }
 
 }

@@ -36,6 +36,10 @@ public class CreateOwnerUseCase {
             throw new UserAlreadyExistsException(ErrorMessages.EMAIL_ALREADY_EXISTS);
         }
 
+        if (userRepository.existsByDocumento(user.getDocumento())) {
+            throw new UserAlreadyExistsException(ErrorMessages.DOCUMENT_ALREADY_EXISTS);
+        }
+
         Role role = roleRepository.findByNombre(RoleNames.PROPIETARIO).orElseThrow(() -> new BusinessException(ErrorMessages.OWNER_ROLE_NOT_CONFIGURED));
         user.setRol(role);
         user.setClave(passwordEncoder.encode(user.getClave()));

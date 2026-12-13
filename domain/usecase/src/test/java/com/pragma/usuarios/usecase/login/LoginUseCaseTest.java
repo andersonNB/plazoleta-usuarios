@@ -53,7 +53,7 @@ class LoginUseCaseTest {
         InvalidCredentialsException ex = assertThrows(InvalidCredentialsException.class,
                 () -> useCase.execute("ana@mail.com", "mala"));
 
-        assertEquals("Correo o clave incorrectos", ex.getMessage());
+        assertEquals("Credenciales inválidas", ex.getMessage());
         verify(tokenGenerator, never()).generate(any());
     }
 
@@ -65,7 +65,7 @@ class LoginUseCaseTest {
                 () -> useCase.execute("nadie@mail.com", "1234"));
 
         // MISMO mensaje que con clave mala: no revela qué correos existen.
-        assertEquals("Correo o clave incorrectos", ex.getMessage());
+        assertEquals("Credenciales inválidas", ex.getMessage());
         verify(passwordEncoder, never()).matches(any(), any());
         verify(tokenGenerator, never()).generate(any());
     }

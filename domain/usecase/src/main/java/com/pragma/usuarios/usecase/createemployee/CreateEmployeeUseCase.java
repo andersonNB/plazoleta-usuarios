@@ -35,6 +35,11 @@ public class CreateEmployeeUseCase {
         }
 
 
+        if (userRepository.existsByDocumento(user.getDocumento())) {
+            throw new UserAlreadyExistsException(ErrorMessages.DOCUMENT_ALREADY_EXISTS);
+        }
+
+
         Role role = roleRepository.findByNombre(RoleNames.EMPLEADO)
                 .orElseThrow(() -> new BusinessException(ErrorMessages.EMPLOYEE_ROLE_NOT_CONFIGURED));
 

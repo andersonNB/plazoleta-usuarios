@@ -277,14 +277,14 @@ class ApiRestTest {
     @Test
     void shouldReturn401WhenCredentialsAreWrong() {
         when(loginUseCase.execute("admin@mail.com", "mala"))
-                .thenThrow(new InvalidCredentialsException("Correo o clave incorrectos"));
+                .thenThrow(new InvalidCredentialsException("Credenciales inválidas"));
 
         anonymous().post().uri("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"correo\":\"admin@mail.com\",\"clave\":\"mala\"}")
                 .exchange()
                 .expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.message").isEqualTo("Correo o clave incorrectos");
+                .expectBody().jsonPath("$.message").isEqualTo("Credenciales inválidas");
     }
 
     @Test
@@ -398,5 +398,17 @@ class ApiRestTest {
                 .thenThrow(new ServiceUnavailableException("El servicio de plazoleta no está disponible"));
 
         postEmployee("PROPIETARIO", EMPLOYEE_JSON).expectStatus().isEqualTo(503);
+    }
+
+    @Test
+    void shouldReturn409WhenDocumentAlreadyExists() {
+        // El correo repetido y el documento repetido usan la misma excepción: los dos responden 409.
+        when(createOwnerUseCase.execute(any(User.class)))
+                .thenThrow(new UserAlreadyExistsException("El documento ya está registrado"));
+
+        client.post().uri(URL).contentType(MediaType.APPLICATION_JSON)
+                .body(body("123", "+573005698325", "ana@mail.com")).exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.message").isEqualTo("El documento ya está registrado");
     }
 }

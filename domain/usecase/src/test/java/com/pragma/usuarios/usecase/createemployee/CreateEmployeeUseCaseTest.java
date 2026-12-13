@@ -1,5 +1,6 @@
 package com.pragma.usuarios.usecase.createemployee;
 
+import com.pragma.usuarios.model.exception.BusinessException;
 import com.pragma.usuarios.model.exception.ForbiddenException;
 import com.pragma.usuarios.model.exception.UserAlreadyExistsException;
 import com.pragma.usuarios.model.restaurant.gateways.RestaurantGateway;
@@ -86,5 +87,31 @@ class CreateEmployeeUseCaseTest {
 
         verify(userRepository, never()).save(any());
         verify(restaurantGateway, never()).registerEmployee(any(), any());
+    }
+
+    @Test
+    void shouldThrowWhenDocumentAlreadyExists() {
+        // HU-6 c4: el documento también es único para los empleados.
+        when(restaurantGateway.isOwner(5L, 7L)).thenReturn(true);
+        when(userRepository.existsByCorreo("luis@mail.com")).thenReturn(false);
+        when(userRepository.existsByDocumento("123")).thenReturn(true);
+
+        UserAlreadyExistsException ex = assertThrows(UserAlreadyExistsException.class,
+                () -> useCase.execute(employee(), 5L, 7L));
+
+        assertEquals("El documento ya está registrado", ex.getMessage());
+        verify(userRepository, never()).save(any());
+        verify(restaurantGateway, never()).registerEmployee(any(), any());
+    }
+
+    @Test
+    void shouldThrowWhenEmployeeRoleIsNotConfigured() {
+        // Falta el seed del rol EMPLEADO en la BD: error de negocio claro, sin guardar nada.
+        when(restaurantGateway.isOwner(5L, 7L)).thenReturn(true);
+        when(roleRepository.findByNombre("EMPLEADO")).thenReturn(Optional.empty());
+
+        assertThrows(BusinessException.class, () -> useCase.execute(employee(), 5L, 7L));
+
+        verify(userRepository, never()).save(any());
     }
 }
