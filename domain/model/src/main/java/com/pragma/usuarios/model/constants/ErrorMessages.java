@@ -11,6 +11,7 @@ public final class ErrorMessages {
     public static final String NOT_RESTAURANT_OWNER = "No eres el propietario de este restaurante";
     public static final String FOOD_COURT_SERVICE_UNAVAILABLE = "El servicio de plazoleta no está disponible";
     public static final String DOCUMENT_ALREADY_EXISTS = "El documento ya está registrado";
+    public static final String CLIENT_ROLE_NOT_CONFIGURED = "El rol CLIENTE no está configurado";
 
     private ErrorMessages() {
     }

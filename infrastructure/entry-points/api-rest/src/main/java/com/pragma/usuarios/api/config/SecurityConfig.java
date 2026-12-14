@@ -30,6 +30,7 @@ public class SecurityConfig {
                         .requestMatchers("/v3/**", "/swagger-ui/**", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/usuarios/propietario").hasRole(RoleNames.ADMINISTRADOR)
                         .requestMatchers(HttpMethod.POST, "/api/usuarios/empleado").hasRole(RoleNames.PROPIETARIO)
+                        .requestMatchers(HttpMethod.POST,"/api/usuarios/cliente").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
