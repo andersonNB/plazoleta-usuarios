@@ -2,6 +2,7 @@ package com.pragma.usuarios.api;
 
 import com.pragma.usuarios.api.dto.*;
 import com.pragma.usuarios.model.user.User;
+import com.pragma.usuarios.usecase.createclient.CreateClientUseCase;
 import com.pragma.usuarios.usecase.createemployee.CreateEmployeeUseCase;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
 import com.pragma.usuarios.usecase.getuser.GetUserUseCase;
@@ -24,6 +25,7 @@ public class ApiRest {
     private final GetUserUseCase getUserUseCase;
     private final LoginUseCase loginUseCase;
     private final CreateEmployeeUseCase createEmployeeUseCase;
+    private final CreateClientUseCase createClientUseCase;
 
 
     @PostMapping(path = "/auth/login")
@@ -79,6 +81,26 @@ public class ApiRest {
 
 
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(saved));
+    }
+
+
+    @PostMapping(path = "/usuarios/cliente")
+    public ResponseEntity<UserResponse> createClient(@Valid @RequestBody CreateClientRequest request) {
+
+        User user = User.builder()
+                .nombre(request.nombre())
+                .apellido(request.apellido())
+                .documento(request.documento())
+                .celular(request.celular())
+                .correo(request.correo())
+                .clave(request.clave())
+                .build();
+
+
+        User saved = createClientUseCase.execute(user);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(saved));
+
     }
 
 }

@@ -8,12 +8,14 @@ import com.pragma.usuarios.model.role.Role;
 import com.pragma.usuarios.model.user.User;
 import com.pragma.usuarios.model.exception.ForbiddenException;
 import com.pragma.usuarios.model.exception.ServiceUnavailableException;
+import com.pragma.usuarios.usecase.createclient.CreateClientUseCase;
 import com.pragma.usuarios.usecase.createemployee.CreateEmployeeUseCase;
 import com.pragma.usuarios.usecase.createowner.CreateOwnerUseCase;
 import com.pragma.usuarios.usecase.getuser.GetUserUseCase;
 import com.pragma.usuarios.usecase.login.LoginUseCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -32,6 +34,8 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -71,6 +75,10 @@ class ApiRestTest {
     // HU-6: ApiRest ahora también recibe CreateEmployeeUseCase.
     @MockitoBean
     private CreateEmployeeUseCase createEmployeeUseCase;
+
+    // HU-8: ApiRest ahora también recibe CreateClientUseCase.
+    @MockitoBean
+    private CreateClientUseCase createClientUseCase;
 
     // Cliente HTTP de pruebas: como hacer fetch() contra la API, pero en memoria.
     private RestTestClient client;
@@ -410,5 +418,62 @@ class ApiRestTest {
                 .body(body("123", "+573005698325", "ana@mail.com")).exchange()
                 .expectStatus().isEqualTo(409)
                 .expectBody().jsonPath("$.message").isEqualTo("El documento ya está registrado");
+    }
+
+    // ---------- HU-8: POST /api/usuarios/cliente (público) ----------
+
+    private static final String CLIENT_URL = "/api/usuarios/cliente";
+    private static final String CLIENT_JSON = """
+            {"nombre":"Ana","apellido":"Pérez","documento":"123","celular":"+573001112233",
+             "correo":"ana@mail.com","clave":"1234","idRol":1}
+            """;
+
+    private RestTestClient.ResponseSpec postClient(String json) {
+        return anonymous().post().uri(CLIENT_URL).contentType(MediaType.APPLICATION_JSON).body(json).exchange();
+    }
+
+    @Test
+    void shouldReturn201WhenClientRegistersWithoutToken() {
+        when(createClientUseCase.execute(any(User.class))).thenReturn(User.builder().id(30L).correo("ana@mail.com")
+                .clave("$2a$hash").rol(Role.builder().nombre("CLIENTE").build()).build());
+
+        postClient(CLIENT_JSON)
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(30)
+                .jsonPath("$.rol").isEqualTo("CLIENTE")
+                .jsonPath("$.clave").doesNotExist();
+
+        // El "idRol" del JSON se ignora (el DTO no lo tiene): el User llega sin rol al caso de uso.
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(createClientUseCase).execute(captor.capture());
+        assertNull(captor.getValue().getRol());
+        assertEquals("123", captor.getValue().getDocumento());
+    }
+
+    @Test
+    void shouldReturn400WhenClientDataIsInvalid() {
+        postClient("{\"nombre\":\"Ana\"}").expectStatus().isBadRequest();
+        postClient(CLIENT_JSON.replace("+573001112233", "+5730011122334")).expectStatus().isBadRequest();
+        postClient(CLIENT_JSON.replace("ana@mail.com", "no-es-un-correo")).expectStatus().isBadRequest();
+        postClient(CLIENT_JSON.replace("\"123\"", "\"ABC\"")).expectStatus().isBadRequest();
+        verify(createClientUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturn409WhenClientEmailExists() {
+        when(createClientUseCase.execute(any(User.class)))
+                .thenThrow(new UserAlreadyExistsException("El correo ya está registrado"));
+
+        postClient(CLIENT_JSON).expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.message").isEqualTo("El correo ya está registrado");
+    }
+
+    @Test
+    void shouldKeepEmployeeCreationClosedForAnonymous() {
+        // permitAll solo abre /cliente: crear empleado sigue exigiendo token.
+        anonymous().post().uri(EMPLOYEE_URL).contentType(MediaType.APPLICATION_JSON).body(EMPLOYEE_JSON).exchange()
+                .expectStatus().isUnauthorized();
+        verify(createEmployeeUseCase, never()).execute(any(), any(), any());
     }
 }
