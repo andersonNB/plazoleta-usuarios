@@ -114,4 +114,14 @@ class CreateEmployeeUseCaseTest {
 
         verify(userRepository, never()).save(any());
     }
+
+    @Test
+    void shouldValidateBeforeCallingAnyGateway() {
+        User invalid = employee().toBuilder().correo("no-es-un-correo").build();
+
+        assertThrows(BusinessException.class, () -> useCase.execute(invalid, 5L, 7L));
+        assertThrows(BusinessException.class, () -> useCase.execute(employee(), null, 7L));
+
+        verifyNoInteractions(restaurantGateway, userRepository);
+    }
 }

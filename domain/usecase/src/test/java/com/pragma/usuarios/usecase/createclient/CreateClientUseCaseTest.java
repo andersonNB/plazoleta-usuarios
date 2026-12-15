@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -87,5 +88,15 @@ class CreateClientUseCaseTest {
 
         assertEquals("El rol CLIENTE no está configurado", ex.getMessage());
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldValidateBeforeCallingAnyGateway() {
+        User invalid = client().toBuilder().documento("ABC").build();
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> useCase.execute(invalid));
+
+        assertEquals("El documento debe ser numérico", ex.getMessage());
+        verifyNoInteractions(userRepository, roleRepository, passwordEncoder);
     }
 }

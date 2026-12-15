@@ -44,7 +44,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // Test del entry point: levanta SOLO la capa web (TestConfig) y simula el caso de uso.
-// Aquí no probamos reglas de negocio (eso es CreateOwnerUseCaseTest), sino HTTP: ruta, validaciones, status y JSON.
+// Aquí no probamos reglas de negocio (eso es CreateOwnerUseCaseTest), sino HTTP: ruta, status y JSON. Las validaciones van en ApiRestValidationTest.
 // HU-5: jwt.secret de prueba; los tokens se firman aquí con el mismo secreto que usa SecurityConfig.
 @SpringBootTest(classes = TestConfig.class, properties = "jwt.secret=" + ApiRestTest.SECRET)
 class ApiRestTest {
@@ -132,49 +132,6 @@ class ApiRestTest {
                 .jsonPath("$.id").isEqualTo(1)                           // el id generado llega al cliente
                 .jsonPath("$.rol").isEqualTo("PROPIETARIO")              // rol aplanado a texto (UserResponse.from)
                 .jsonPath("$.clave").doesNotExist();                     // ¡la clave NUNCA sale en el JSON!
-    }
-
-    @Test
-    void shouldReturn400AndNotCallUseCaseWhenPhoneIsTooLong() {
-        // R3: 14 caracteres. @Valid lo rechaza antes de entrar al método del controller.
-        client.post().uri(URL)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body("123", "+5730056983251", "ana@mail.com"))
-                .exchange()
-                .expectStatus().isBadRequest();
-
-        // Prueba de que la validación de FORMA cortó antes: el caso de uso ni se enteró.
-        verify(createOwnerUseCase, never()).execute(any());
-    }
-
-    @Test
-    void shouldReturn400WhenDocumentHasLetters() {
-        // R4: documento solo numérico.
-        client.post().uri(URL)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body("ABC123", "+573005698325", "ana@mail.com"))
-                .exchange()
-                .expectStatus().isBadRequest();
-    }
-
-    @Test
-    void shouldReturn400WhenEmailIsInvalid() {
-        // R2: correo con formato inválido.
-        client.post().uri(URL)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body("123", "+573005698325", "no-es-un-correo"))
-                .exchange()
-                .expectStatus().isBadRequest();
-    }
-
-    @Test
-    void shouldReturn400WhenRequiredFieldIsMissing() {
-        // R1: falta todo menos el nombre → @NotBlank/@NotNull fallan.
-        client.post().uri(URL)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("{\"nombre\":\"Ana\"}")
-                .exchange()
-                .expectStatus().isBadRequest();
     }
 
     @Test
@@ -384,13 +341,6 @@ class ApiRestTest {
     }
 
     @Test
-    void shouldReturn400WhenRestaurantIsMissing() {
-        postEmployee("PROPIETARIO", EMPLOYEE_JSON.replace(",\"idRestaurante\":5", ""))
-                .expectStatus().isBadRequest();
-        verify(createEmployeeUseCase, never()).execute(any(), any(), any());
-    }
-
-    @Test
     void shouldReturn403WhenRestaurantIsNotFromOwner() {
         when(createEmployeeUseCase.execute(any(User.class), eq(5L), eq(1L)))
                 .thenThrow(new ForbiddenException("No eres el propietario de este restaurante"));
@@ -449,15 +399,6 @@ class ApiRestTest {
         verify(createClientUseCase).execute(captor.capture());
         assertNull(captor.getValue().getRol());
         assertEquals("123", captor.getValue().getDocumento());
-    }
-
-    @Test
-    void shouldReturn400WhenClientDataIsInvalid() {
-        postClient("{\"nombre\":\"Ana\"}").expectStatus().isBadRequest();
-        postClient(CLIENT_JSON.replace("+573001112233", "+5730011122334")).expectStatus().isBadRequest();
-        postClient(CLIENT_JSON.replace("ana@mail.com", "no-es-un-correo")).expectStatus().isBadRequest();
-        postClient(CLIENT_JSON.replace("\"123\"", "\"ABC\"")).expectStatus().isBadRequest();
-        verify(createClientUseCase, never()).execute(any());
     }
 
     @Test

@@ -13,6 +13,18 @@ public final class ErrorMessages {
     public static final String DOCUMENT_ALREADY_EXISTS = "El documento ya está registrado";
     public static final String CLIENT_ROLE_NOT_CONFIGURED = "El rol CLIENTE no está configurado";
 
+    public static final String NAME_REQUIRED = "El nombre es obligatorio";
+    public static final String LAST_NAME_REQUIRED = "El apellido es obligatorio";
+    public static final String DOCUMENT_REQUIRED = "El documento es obligatorio";
+    public static final String DOCUMENT_NUMERIC = "El documento debe ser numérico";
+    public static final String PHONE_REQUIRED = "El celular es obligatorio";
+    public static final String PHONE_FORMAT = "El celular debe tener máximo 13 caracteres y puede iniciar con +";
+    public static final String EMAIL_REQUIRED = "El correo es obligatorio";
+    public static final String EMAIL_FORMAT = "El correo no es válido";
+    public static final String PASSWORD_REQUIRED = "La clave es obligatoria";
+    public static final String BIRTH_DATE_REQUIRED = "La fecha de nacimiento es obligatoria";
+    public static final String RESTAURANT_REQUIRED = "El restaurante es obligatorio";
+
     private ErrorMessages() {
     }
 }

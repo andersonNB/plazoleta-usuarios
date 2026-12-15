@@ -37,7 +37,7 @@ public class ApiRest {
 
 
     @PostMapping(path = "/usuarios/propietario")
-    public ResponseEntity<UserResponse> createOwner(@Valid @RequestBody CreateOwnerRequest request) {
+    public ResponseEntity<UserResponse> createOwner(@RequestBody CreateOwnerRequest request) {
 
 
         User user = User.builder()
@@ -66,7 +66,7 @@ public class ApiRest {
     }
 
     @PostMapping(path = "/usuarios/empleado")
-    public ResponseEntity<UserResponse> createEmployee(@Valid @RequestBody CreateEmployeeRequest request, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<UserResponse> createEmployee(@RequestBody CreateEmployeeRequest request, @AuthenticationPrincipal Jwt jwt) {
 
         User user = User.builder()
                 .nombre(request.nombre())
@@ -85,7 +85,7 @@ public class ApiRest {
 
 
     @PostMapping(path = "/usuarios/cliente")
-    public ResponseEntity<UserResponse> createClient(@Valid @RequestBody CreateClientRequest request) {
+    public ResponseEntity<UserResponse> createClient(@RequestBody CreateClientRequest request) {
 
         User user = User.builder()
                 .nombre(request.nombre())

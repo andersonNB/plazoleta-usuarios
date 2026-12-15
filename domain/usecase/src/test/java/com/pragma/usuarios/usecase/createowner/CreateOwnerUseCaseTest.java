@@ -177,4 +177,15 @@ class CreateOwnerUseCaseTest {
         assertEquals("El documento ya está registrado", ex.getMessage());
         verify(userRepository, never()).save(any());
     }
+
+    @Test
+    void shouldThrowWhenBirthDateIsMissingOrDataIsInvalid() {
+        // Sin fecha antes daba NullPointerException en el caso de uso; ahora es un error de negocio claro.
+        User withoutBirthDate = buildUser(null);
+        User withoutName = buildUser(LocalDate.now().minusYears(30)).toBuilder().nombre(" ").build();
+
+        assertThrows(BusinessException.class, () -> useCase.execute(withoutBirthDate));
+        assertThrows(BusinessException.class, () -> useCase.execute(withoutName));
+        verify(userRepository, never()).save(any());
+    }
 }
