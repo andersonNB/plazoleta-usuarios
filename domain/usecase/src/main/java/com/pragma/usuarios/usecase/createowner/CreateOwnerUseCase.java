@@ -12,12 +12,10 @@ import com.pragma.usuarios.model.user.gateways.UserRepository;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDate;
-import java.time.Period;
 
 @RequiredArgsConstructor
 public class CreateOwnerUseCase {
 
-    private static final int MIN_AGE = 18;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
@@ -25,11 +23,8 @@ public class CreateOwnerUseCase {
 
     public User execute(User user) {
 
-        LocalDate today = LocalDate.now();
-
-        if (Period.between(user.getFechaNacimiento(), today).getYears() < MIN_AGE) {
-            throw new BusinessException(ErrorMessages.USER_UNDERAGE);
-        }
+        user.validate();
+        user.validateAdult(LocalDate.now());
 
 
         if (userRepository.existsByCorreo(user.getCorreo())) {

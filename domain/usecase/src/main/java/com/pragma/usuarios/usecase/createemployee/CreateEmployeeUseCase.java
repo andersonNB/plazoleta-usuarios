@@ -1,5 +1,6 @@
 package com.pragma.usuarios.usecase.createemployee;
 
+import com.pragma.usuarios.model.validation.DomainValidator;
 import com.pragma.usuarios.model.constants.ErrorMessages;
 import com.pragma.usuarios.model.constants.RoleNames;
 import com.pragma.usuarios.model.exception.BusinessException;
@@ -24,6 +25,9 @@ public class CreateEmployeeUseCase {
 
 
     public User execute(User user, Long idRestaurante, Long idPropietario) {
+
+        user.validate();
+        DomainValidator.requireNotNull(idRestaurante, ErrorMessages.RESTAURANT_REQUIRED);
 
         if (!restaurantGateway.isOwner(idRestaurante, idPropietario)) {
             throw new ForbiddenException(ErrorMessages.NOT_RESTAURANT_OWNER);

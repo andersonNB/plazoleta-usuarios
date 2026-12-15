@@ -22,6 +22,8 @@ public class CreateClientUseCase {
 
     public User execute(User user) {
 
+        user.validate();
+
         if (userRepository.existsByCorreo(user.getCorreo())) {
             throw new UserAlreadyExistsException(ErrorMessages.EMAIL_ALREADY_EXISTS);
         }
